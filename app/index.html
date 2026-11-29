@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth Ledger — Household Budget Planner</title>
+<meta name="description" content="A household budget planner that runs entirely in your browser: track income and spending, plan each category, and watch savings goals grow.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 3 3 15h4v13h8v-8h2v8h8V15h4L16 3z" fill="#f4ead2"/><path d="M13 20h6v8h-6z" fill="#2e5d43"/></svg>
+    </span>
+    <div>
+      <div class="brand-name">Hearth Ledger</div>
+      <div class="brand-tag">A household budget planner</div>
+    </div>
+  </div>
+  <div class="month-switch">
+    <button id="month-prev" type="button" aria-label="Previous month">‹</button>
+    <span id="month-label">—</span>
+    <button id="month-next" type="button" aria-label="Next month">›</button>
+  </div>
+</header>
+
+<nav class="mainnav" aria-label="Sections">
+  <a href="#/" data-nav="overview">Overview</a>
+  <a href="#/transactions" data-nav="transactions">Transactions</a>
+  <a href="#/budget" data-nav="budget">Budget</a>
+  <a href="#/goals" data-nav="goals">Savings goals</a>
+  <a href="#/guide" data-nav="guide">Guide</a>
+</nav>
+
+<main>
+  <section id="page-overview" aria-label="Overview">
+    <div class="example-bar">
+      <span id="household-label">Example data</span>
+      <span class="example-actions">Try another household:
+        <button type="button" data-example="rivera">Rivera family</button>
+        <button type="button" data-example="maya">Maya, solo renter</button>
+        <button type="button" data-example="okafor">The Okafors, retired</button>
+        <button type="button" id="clear-data" class="quiet">Start blank</button>
+      </span>
+    </div>
+
+    <div id="summary-cards" class="cards"></div>
+
+    <div class="grid-2">
+      <article class="card">
+        <h2>Where the money went</h2>
+        <div class="donut-wrap">
+          <canvas id="donut" height="200" aria-label="Donut chart of spending by category"></canvas>
+          <div id="donut-legend"></div>
+        </div>
+      </article>
+      <article class="card">
+        <h2>Budget vs actual</h2>
+        <p class="muted">Top categories this month, spent against planned.</p>
+        <canvas id="budget-bars" height="220" aria-label="Bar chart of spending against budget"></canvas>
+        <p><a href="#/budget">Set or change budgets →</a></p>
+      </article>
+    </div>
+
+    <article class="card">
+      <h2>Savings goals</h2>
+      <div id="goals-strip"></div>
+      <p><a href="#/goals">Manage goals →</a></p>
+    </article>
+
+    <article class="card">
+      <h2>Recent transactions</h2>
+      <div id="recent-list"></div>
+      <p><a href="#/transactions">All transactions →</a></p>
+    </article>
+  </section>
+
+  <section id="page-transactions" aria-label="Transactions" hidden>
+    <h1>Transactions</h1>
+    <p class="muted">Every dollar in and out. Add one, then filter the list to find it again.</p>
+    <form id="tx-form" class="card form-grid">
+      <label>Type
+        <select id="tx-type">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+      </label>
+      <label>Date <input id="tx-date" type="date" required></label>
+      <label>Category <select id="tx-category"></select></label>
+      <label class="wide">Description <input id="tx-desc" type="text" required maxlength="80" placeholder="e.g. Weekly shop — market"></label>
+      <label>Amount $ <input id="tx-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+      <button class="btn" type="submit">Add transaction</button>
+      <span id="tx-added" class="muted" role="status"></span>
+    </form>
+
+    <div class="filters">
+      <label>Type
+        <select id="filter-type">
+          <option value="all">All</option>
+          <option value="income">Income</option>
+          <option value="expense">Expenses</option>
+        </select>
+      </label>
+      <label>Category <select id="filter-category"></select></label>
+      <label>Search <input id="filter-search" type="search" placeholder="Description or category"></label>
+      <button id="export-csv" class="btn small" type="button">Export this month as CSV</button>
+    </div>
+    <p id="tx-totals" class="muted"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody id="tx-table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="page-budget" aria-label="Budget" hidden>
+    <h1>Monthly budget</h1>
+    <p class="muted">Plan what each category may cost. Change any number and the bars and the overview follow it at once.</p>
+    <p id="budget-total"></p>
+    <div id="budget-rows" class="card"></div>
+  </section>
+
+  <section id="page-goals" aria-label="Savings goals" hidden>
+    <h1>Savings goals</h1>
+    <p class="muted">A named goal with a target is easier to stick to than “save more”. Add money whenever you can — the date it lands updates itself.</p>
+    <form id="goal-form" class="card form-grid">
+      <label class="wide">Goal name <input id="goal-name" type="text" required maxlength="60" placeholder="e.g. Emergency fund"></label>
+      <label>Target $ <input id="goal-target" type="number" min="1" step="1" inputmode="decimal" required placeholder="10000"></label>
+      <label>Already saved $ <input id="goal-saved" type="number" min="0" step="1" inputmode="decimal" value="0"></label>
+      <label>Monthly amount $ <input id="goal-monthly" type="number" min="0" step="1" inputmode="decimal" value="0" placeholder="0"></label>
+      <button class="btn" type="submit">Add goal</button>
+    </form>
+    <div id="goals-list" class="goals-grid"></div>
+  </section>
+
+  <section id="page-guide" aria-label="Guide" hidden>
+    <h1>The 50/30/20 guide</h1>
+    <p class="muted">A simple split for after-tax income, from Elizabeth Warren and Amelia Warren Tyagi’s book <cite>All Your Worth: The Ultimate Lifetime Money Plan</cite> (2005). It is a guideline, not a rule — in an expensive city, housing alone can take more than half, and the point is to see the shape of your own month, not to hit the numbers exactly.</p>
+    <article class="card">
+      <h2>Try it with your income</h2>
+      <label class="inline-label">Monthly after-tax income $
+        <input id="split-income" type="number" min="0" step="50" inputmode="decimal">
+      </label>
+      <canvas id="split-bar" height="40" aria-label="Stacked bar of the 50/30/20 split"></canvas>
+      <div id="split-results"></div>
+    </article>
+    <article class="card">
+      <h2>First, an emergency fund</h2>
+      <p>Before investing or paying extra on low-interest debt, most financial planners suggest holding 3–6 months of essential spending somewhere you can reach it at once — a savings account, not stocks. Essentials are the costs that do not stop when income does: housing, groceries, utilities, transport, health.</p>
+      <p id="emergency-note" class="callout"></p>
+    </article>
+    <article class="card">
+      <h2>Five habits that do the heavy lifting</h2>
+      <ol class="tips">
+        <li><strong>Pay yourself first.</strong> Move the savings amount out on payday, before spending starts — a transfer you never see is a transfer you never miss.</li>
+        <li><strong>One month, one change.</strong> Pick the single biggest leak (often dining out or subscriptions) and fix only that for a month.</li>
+        <li><strong>Budget the irregular.</strong> Car insurance, gifts, and holidays are not surprises; divide the yearly cost by 12 and set it aside monthly.</li>
+        <li><strong>Review for ten minutes a week.</strong> A short weekly check catches drift while it is still small; a yearly review catches it when it is not.</li>
+        <li><strong>Name the goal.</strong> “Emergency fund” gets funded more reliably than “savings”, because you know what it is for.</li>
+      </ol>
+    </article>
+  </section>
+</main>
+
+<footer>
+  <p>Your numbers stay on your device: Hearth Ledger saves everything in this browser only, and sends nothing anywhere.</p>
+  <p>The households shown are labelled examples, ready to replace with your own figures. The 50/30/20 split is from Warren &amp; Warren Tyagi, <cite>All Your Worth</cite> (2005).</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="charts.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
